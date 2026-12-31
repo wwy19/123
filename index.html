@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0e0e12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="她">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>只属于你</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #0e0e12; color: #eeeaf2;
+    font: 15px/1.55 -apple-system, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+    overscroll-behavior: none;
+  }
+  #app { display: flex; flex-direction: column; height: 100dvh; max-width: 680px; margin: 0 auto; }
+
+  header {
+    display: flex; align-items: center; gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+    background: #121218; border-bottom: 1px solid #20202a;
+  }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%; flex: 0 0 auto;
+    background: linear-gradient(135deg, #6d5cff, #ff6d9c);
+    display: grid; place-items: center; font-size: 17px; font-weight: 600; color: #fff;
+  }
+  .who { flex: 1; min-width: 0; }
+  .name { font-size: 15px; font-weight: 600; letter-spacing: .3px; }
+  .sub { font-size: 12px; color: #8b8798; margin-top: 1px; height: 16px; }
+
+  #msgs {
+    flex: 1; overflow-y: auto; padding: 14px 12px 6px;
+    display: flex; flex-direction: column; gap: 8px;
+    scroll-behavior: smooth;
+  }
+  .divider { align-self: center; font-size: 11px; color: #6a6678; margin: 10px 0 4px; }
+  .row { display: flex; }
+  .row.bot { justify-content: flex-start; }
+  .row.me  { justify-content: flex-end; }
+  .bubble {
+    max-width: 76%; padding: 9px 13px; border-radius: 16px;
+    white-space: pre-wrap; word-break: break-word;
+    animation: pop .18s ease-out;
+  }
+  .row.bot .bubble { background: #21212b; border-bottom-left-radius: 5px; }
+  .row.me  .bubble { background: #3a63ff; color: #fff; border-bottom-right-radius: 5px; }
+  .row.proactive .bubble { border: 1px solid #34344a; }
+  @keyframes pop { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  #typing { height: 18px; padding: 0 16px; font-size: 12px; color: #8b8798; visibility: hidden; }
+  #typing.on { visibility: visible; }
+
+  footer {
+    display: flex; align-items: flex-end; gap: 8px;
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+    background: #121218; border-top: 1px solid #20202a;
+  }
+  #text {
+    flex: 1; resize: none; max-height: 120px;
+    padding: 10px 14px; border-radius: 20px; border: 1px solid #262633;
+    background: #191922; color: #eeeaf2; font: inherit; outline: none;
+  }
+  #text:focus { border-color: #3a63ff; }
+  #send {
+    width: 46px; height: 42px; border-radius: 20px; border: 0; cursor: pointer;
+    background: #3a63ff; color: #fff; font-size: 14px; font-weight: 600;
+  }
+  #send:active { transform: scale(.96); }
+
+  .banner {
+    margin: 8px 12px; padding: 8px 12px; border-radius: 12px; font-size: 12px;
+    background: #241f16; color: #e0b56a; border: 1px solid #3a2f18;
+  }
+  .banner a { color: #ffd58a; }
+
+  /* 设置面板 */
+  #sheet {
+    position: fixed; inset: 0; background: rgba(0,0,0,.55);
+    display: flex; align-items: flex-end; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity .18s;
+    z-index: 20;
+  }
+  #sheet.show { opacity: 1; pointer-events: auto; }
+  #panel {
+    width: 100%; max-width: 680px; max-height: 88dvh; overflow-y: auto;
+    background: #14141b; border-radius: 18px 18px 0 0; padding: 18px 16px calc(20px + env(safe-area-inset-bottom));
+    transform: translateY(24px); transition: transform .2s;
+  }
+  #sheet.show #panel { transform: none; }
+  #panel h3 { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: #8b8798; margin-bottom: 5px; }
+  .field input, .field textarea {
+    width: 100%; padding: 9px 11px; border-radius: 10px;
+    border: 1px solid #2a2a38; background: #1b1b24; color: #eeeaf2;
+    font: inherit; font-size: 14px; outline: none;
+  }
+  .field textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btns { display: flex; gap: 8px; margin-top: 14px; }
+  .btn {
+    flex: 1; padding: 11px; border-radius: 12px; border: 1px solid #2a2a38;
+    background: #1b1b24; color: #c9c5d6; font: inherit; font-size: 14px; cursor: pointer;
+  }
+  .btn.primary { background: #3a63ff; border-color: #3a63ff; color: #fff; }
+  .btn:active { transform: scale(.985); }
+  .hint { font-size: 11px; color: #6a6678; margin-top: 6px; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 10px);
+    background: #2a2a38; color: #eeeaf2; padding: 9px 16px; border-radius: 20px;
+    font-size: 13px; opacity: 0; pointer-events: none; transition: .2s; z-index: 30;
+    max-width: 80vw; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="avatar" id="avatar">满</div>
+    <div class="who">
+      <div class="name" id="name">小满</div>
+      <div class="sub" id="status">在线</div>
+    </div>
+    <button class="btn" style="flex:0;padding:8px 12px" id="gear">设置</button>
+  </header>
+
+  <div id="banner" class="banner" hidden>
+    还没填 API Key，现在是演示模式。<a href="#" id="openSettings">点这里去填</a>
+  </div>
+
+  <main id="msgs"></main>
+  <div id="typing">对方正在输入…</div>
+
+  <footer>
+    <textarea id="text" rows="1" placeholder="说点什么…"></textarea>
+    <button id="send">发送</button>
+  </footer>
+</div>
+
+<div id="sheet">
+  <div id="panel">
+    <h3>设置</h3>
+
+    <div class="field">
+      <label>名字</label>
+      <input id="f_name" maxlength="16" placeholder="小满">
+    </div>
+
+    <div class="field">
+      <label>人设（她是谁、怎么说话）</label>
+      <textarea id="f_persona"></textarea>
+    </div>
+
+    <div class="field">
+      <label>接口地址（OpenAI 兼容）</label>
+      <input id="f_base" placeholder="https://api.deepseek.com/v1">
+      <div class="hint">DeepSeek 用 https://api.deepseek.com/v1；通义、智谱、Kimi、OpenRouter 等填各自的 /v1 地址即可。</div>
+    </div>
+
+    <div class="grid2">
+      <div class="field">
+        <label>模型名</label>
+        <input id="f_model" placeholder="deepseek-chat">
+      </div>
+      <div class="field">
+        <label>API Key</label>
+        <input id="f_key" type="password" placeholder="sk-...（留空则不修改）">
+      </div>
+    </div>
+
+    <div class="grid3">
+      <div class="field">
+        <label>几点后不说话</label>
+        <input id="f_qs" type="number" min="0" max="23" value="1">
+      </div>
+      <div class="field">
+        <label>几点前不说话</label>
+        <input id="f_qe" type="number" min="0" max="23" value="8">
+      </div>
+      <div class="field">
+        <label>每天最多主动</label>
+        <input id="f_cap" type="number" min="0" max="50" value="6">
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="field">
+        <label>最少安静多少分钟</label>
+        <input id="f_idmin" type="number" min="1" max="600" value="25">
+      </div>
+      <div class="field">
+        <label>最多安静多少分钟</label>
+        <input id="f_idmax" type="number" min="2" max="1440" value="110">
+      </div>
+    </div>
+
+    <div class="btns">
+      <button class="btn" id="btnProbe">让她现在发一条</button>
+      <button class="btn" id="btnExport">导出备份</button>
+    </div>
+    <div class="btns">
+      <button class="btn" id="btnImport">导入备份</button>
+      <button class="btn" id="btnReset">清空聊天</button>
+    </div>
+    <div class="btns">
+      <button class="btn" id="btnClose">取消</button>
+      <button class="btn primary" id="btnSave">保存</button>
+    </div>
+
+    <div class="hint" style="margin-top:14px">
+      所有数据只存在这台手机的浏览器里，不上传任何服务器（除了你自己的模型接口）。
+    </div>
+    <input type="file" id="fileImport" accept="application/json" hidden>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ================================================================
+   只属于你 · 手机版（纯本地，无后端）
+   - 所有聊天记录 / 记忆 / 状态都存在浏览器 localStorage
+   - 直接调用你的 OpenAI 兼容接口
+   - “主动”靠离线补发：你打开 App 的时候，她在这段空档里发的消息会一条条补出来
+   ================================================================ */
+
+const $ = (s) => document.querySelector(s);
+const LS_KEY = 'onlyus.lite.v1';
+const WEEK = '日一二三四五六';
+
+const DEF = {
+  cfg: {
+    name: '小满',
+    persona: `话不多，有点懒，句尾偶尔拖长音。
+半夜最精神，上午基本起不来。
+喜欢在你半天不回的时候阴阳怪气一句，然后自己找台阶下。
+会记住你随口提过的琐事，隔几天突然拿出来说。
+不高兴会冷一点，但不会真的不理人。`,
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-chat',
+    apiKey: '',
+    quietStart: 1,   // 几点之后不说话
+    quietEnd: 8,     // 几点之前不说话
+    idleMin: 25,     // 至少安静多少分钟，她才可能主动
+    idleMax: 110,    // 安静超过这么久，她一定想找你
+    dailyCap: 6      // 每天最多主动几次
+  },
+  st: {
+    affinity: 0.45,
+    mood: '有点无聊',
+    memory: [],
+    created: 0,
+    lastUser: 0,
+    lastBot: 0,
+    day: '',
+    count: 0,
+    nextProbe: 0,
+    turns: 0
+  },
+  msgs: []   // { r:'u'|'b', t:'文本', ts:毫秒, k:'chat'|'pro' }
+};
+
+let S = load();
+
+function load() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) {}
+  const base = JSON.parse(JSON.stringify(DEF));
+  if (!raw) { base.st.created = Date.now(); return base; }
+  base.cfg = Object.assign({}, DEF.cfg, raw.cfg || {});
+  base.st = Object.assign({}, DEF.st, raw.st || {});
+  base.msgs = Array.isArray(raw.msgs) ? raw.msgs : [];
+  if (!base.st.created) base.st.created = Date.now();
+  return base;
+}
+
+function save() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) {}
+}
+function hasKey() { return !!(S.cfg.apiKey || '').trim(); }
+function pad(n) { return String(n).padStart(2, '0'); }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function nowStr(ts) {
+  const d = new Date(ts);
+  return `${d.getMonth() + 1}月${d.getDate()}日 星期${WEEK[d.getDay()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function fmtDate(ts) {
+  const d = new Date(ts), n = new Date();
+  const hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  if (d.toDateString() === n.toDateString()) return hm;
+  const y = d.getFullYear() !== n.getFullYear() ? d.getFullYear() + '年' : '';
+  return `${y}${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
+}
+function dur(ms) {
+  const m = Math.floor(ms / 60000);
+  if (m < 60) return m + ' 分钟';
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + ' 小时' + (m % 60 ? ' ' + (m % 60) + ' 分钟' : '');
+  return Math.floor(h / 24) + ' 天 ' + (h % 24) + ' 小时';
+}
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+function bumpDay() {
+  const t = todayKey();
+  if (S.st.day !== t) { S.st.day = t; S.st.count = 0; }
+}
+function isQuiet(ts) {
+  const h = new Date(ts).getHours();
+  const a = +S.cfg.quietStart, b = +S.cfg.quietEnd;
+  if (a === b) return false;
+  return a < b ? (h >= a && h < b) : (h >= a || h < b);
+}
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* ---------------- 渲染 ---------------- */
+let lastTsShown = 0;
+
+function scrollBottom() {
+  const box = $('#msgs');
+  box.scrollTop = box.scrollHeight;
+}
+function addDivider(text) {
+  const el = document.createElement('div');
+  el.className = 'divider';
+  el.textContent = text;
+  $('#msgs').appendChild(el);
+}
+function appendRow(m, doScroll) {
+  const box = $('#msgs');
+  if (!lastTsShown || m.ts - lastTsShown > 20 * 60 * 1000 ||
+      new Date(m.ts).toDateString() !== new Date(lastTsShown).toDateString()) {
+    addDivider(fmtDate(m.ts));
+  }
+  lastTsShown = m.ts;
+  const row = document.createElement('div');
+  row.className = 'row ' + (m.r === 'u' ? 'me' : 'bot') + (m.k === 'pro' ? ' proactive' : '');
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  b.textContent = m.t;
+  row.appendChild(b);
+  box.appendChild(row);
+  if (doScroll !== false) scrollBottom();
+}
+function render() {
+  const box = $('#msgs');
+  box.innerHTML = '';
+  lastTsShown = 0;
+  if (!S.msgs.length) {
+    addDivider('说点什么吧，她会接话的');
+    return;
+  }
+  for (const m of S.msgs) appendRow(m, false);
+  scrollBottom();
+}
+function setTyping(on) {
+  $('#typing').classList.toggle('on', !!on);
+}
+function refreshHeader() {
+  $('#name').textContent = S.cfg.name;
+  $('#avatar').textContent = (S.cfg.name || '她').slice(0, 1);
+  document.title = S.cfg.name;
+  $('#status').textContent = '心情：' + (S.st.mood || '') + ' · 亲近 ' + Number(S.st.affinity).toFixed(2);
+  $('#banner').hidden = hasKey();
+}
+function trimHistory() {
+  if (S.msgs.length > 600) S.msgs = S.msgs.slice(-450);
+}
+
+/* ---------------- 模型调用 ---------------- */
+async function llm(messages, opts) {
+  opts = opts || {};
+  const cfg = S.cfg;
+  if (!hasKey()) throw new Error('NO_KEY');
+  let url = (cfg.baseUrl || '').trim().replace(/\/+$/, '');
+  if (!/\/chat\/completions$/.test(url)) url += '/chat/completions';
+  const body = {
+    model: (cfg.model || '').trim(),
+    messages: mergeRoles(messages),
+    temperature: opts.temperature != null ? opts.temperature : 1.05
+  };
+  if (opts.maxTokens) body.max_tokens = opts.maxTokens;
+  let r;
+  try {
+    r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + cfg.apiKey.trim() },
+      body: JSON.stringify(body)
+    });
+  } catch (e) {
+    throw new Error('网络/CORS 被拦：' + e.message);
+  }
+  if (!r.ok) throw new Error((await r.text()).slice(0, 160));
+  const j = await r.json();
+  return ((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '').trim();
+}
+
+/* 把连续同角色的消息合并，很多接口不接受不交替的消息序列 */
+function mergeRoles(list) {
+  const out = [];
+  for (const m of list) {
+    const last = out[out.length - 1];
+    if (last && last.role === m.role) last.content += '\n' + m.content;
+    else out.push({ role: m.role, content: m.content });
+  }
+  // 有些接口要求 system 之后第一条必须是 user，缺了就垫一句
+  if (out[0] && out[0].role === 'system' && out[1] && out[1].role === 'assistant') {
+    out.splice(1, 0, { role: 'user', content: '（接着聊）' });
+  }
+  return out;
+}
+
+/* ---------------- 提示词 ---------------- */
+function sysPrompt(extra) {
+  const st = S.st, cfg = S.cfg;
+  const mem = st.memory.slice(-20).map(x => '· ' + x).join('\n') || '· （还没有特别记得的事）';
+  const days = Math.max(1, Math.floor((Date.now() - st.created) / 86400000) + 1);
+  let s = `你是「${cfg.name}」。这是一段只有你和他的私聊。
+
+【你是谁】
+${cfg.persona}
+
+【此刻】
+- 时间：${nowStr(Date.now())}
+- 心情：${st.mood}
+- 你对他的亲近度：${Number(st.affinity).toFixed(2)}（0 = 生疏，1 = 非常亲密）
+- 你们认识的第 ${days} 天
+
+【你记得的事】
+${mem}
+
+【怎么说话】
+- 就像在手机上给他发消息：短句、口语、有口气。
+- 想连说几句就用换行分开，最多三行，别写小作文。
+- 可以偶尔用（）带一两个字的动作，别多。
+- 不要提「AI」「机器人」「助手」，不要复述他的话。
+- 不要说「作为……」这种话。`;
+  if (extra) s += '\n\n【现在发生的事】' + extra;
+  return s;
+}
+
+function histForModel(n) {
+  return S.msgs.slice(-(n || 40)).map(m => ({
+    role: m.r === 'u' ? 'user' : 'assistant',
+    content: m.t
+  }));
+}
+
+function splitLines(text) {
+  text = (text || '').replace(/```[\s\S]*?```/g, m => m.replace(/```/g, '')).trim();
+  const parts = text.split('\n').map(p => p.trim()).filter(Boolean);
+  const out = [];
+  for (let p of parts) {
+    if (p.startsWith(S.cfg.name + '：') || p.startsWith(S.cfg.name + ':')) p = p.slice(S.cfg.name.length + 1).trim();
+    p = p.replace(/^["“](.*)["”]$/, '$1').trim();
+    if (p) out.push(p);
+  }
+  return out.slice(0, 4);
+}
+
+function parseGroups(s) {
+  if (!s) return [];
+  s = s.replace(/```(?:json)?/g, '').replace(/```/g, '');
+  const i = s.indexOf('['), j = s.lastIndexOf(']');
+  if (i < 0 || j < 0) return [];
+  try {
+    const arr = JSON.parse(s.slice(i, j + 1));
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+
+/* ---------------- 说话 ---------------- */
+async function speak(lines) {
+  for (let i = 0; i < lines.length; i++) {
+    setTyping(true);
+    await sleep(350 + Math.min(1700, lines[i].length * 45));
+    setTyping(false);
+    const m = { r: 'b', t: lines[i], ts: Date.now(), k: 'chat' };
+    S.msgs.push(m);
+    appendRow(m);
+    save();
+    await sleep(180);
+  }
+  S.st.lastBot = Date.now();
+  trimHistory();
+  save();
+}
+
+async function reply() {
+  if (!hasKey()) {
+    const demo = ['嗯？', '刚在发呆……', '你怎么才说话', '……又忙完了？', '在干嘛呢'];
+    await speak([demo[Math.floor(Math.random() * demo.length)]]);
+    return;
+  }
+  setTyping(true);
+  try {
+    const out = await llm([
+      { role: 'system', content: sysPrompt('他刚刚给你发了一条消息，回他。') },
+      ...histForModel(40)
+    ]);
+    setTyping(false);
+    const lines = splitLines(out);
+    if (!lines.length) { setTyping(false); return; }
+    await speak(lines);
+    S.st.affinity = Math.min(1, S.st.affinity + 0.004);
+    S.st.turns = (S.st.turns || 0) + 1;
+    save();
+    if (S.st.turns % 6 === 0) memorize();   // 后台提炼长期记忆，不阻塞
+  } catch (e) {
+    setTyping(false);
+    if (String(e.message) === 'NO_KEY') return;
+    toast('连不上模型：' + String(e.message).slice(0, 60));
+  }
+}
+
+async function send() {
+  const t = $('#text').value.trim();
+  if (!t) return;
+  $('#text').value = '';
+  autosize();
+  const m = { r: 'u', t, ts: Date.now(), k: 'chat' };
+  S.msgs.push(m);
+  S.st.lastUser = Date.now();
+  appendRow(m);
+  save();
+  await reply();
+}
+
+/* ---------------- 长期记忆（后台提炼） ---------------- */
+async function memorize() {
+  try {
+    const ctx = S.msgs.slice(-30).map(m => (m.r === 'u' ? '他：' : '你：') + m.t).join('\n');
+    const txt = await llm([
+      { role: 'system', content: '从这段对话里提炼 1~3 条关于「他」的、值得长期记住的事（偏好、经历、约定、称呼、近况）。每条不超过 18 个字，一行一条，不要编号，不要解释。没有新东西就只输出：无' },
+      { role: 'user', content: ctx }
+    ], { maxTokens: 120, temperature: 0.3 });
+    const lines = txt.split(/\n+/)
+      .map(x => x.replace(/^[-•*\d.、\s]+/, '').trim())
+      .filter(x => x && x !== '无' && x.length <= 40);
+    if (lines.length) {
+      S.st.memory = [...new Set([...S.st.memory, ...lines])].slice(-60);
+      save();
+    }
+  } catch (e) { /* 记不住就算了 */ }
+}
+
+/* ---------------- 主动：离线补发 ---------------- */
+let busy = false;
+
+function buildAsk(now, last, gap) {
+  const mins = Math.floor(gap / 60000);
+  return `【现在】现在是 ${nowStr(now)}。
+你们上一次说话是 ${nowStr(last)}，中间隔了 ${dur(gap)}。
+
+这段时间你们没联系。现在回想一下：在这段空档里，你有没有想起他、有没有给他发过消息？
+- 最多 2 次，一次 1~3 句短句，就像真的在手机上发的那样。
+- ago = 多少分钟之前发的，必须小于 ${Math.max(2, mins)}，而且从早到晚排列（ago 由大到小）。
+- 如果你这段时间压根没想找他，就返回 []。
+- 不要解释，不要复述上面的话。
+
+只输出 JSON，例如：
+[{"ago": 300, "messages": ["在干嘛", "人呢"]}, {"ago": 40, "messages": ["还没忙完啊"]}]`;
+}
+
+function applyGroups(groups, now, last) {
+  const span = Math.max(2, Math.floor((now - last) / 60000));
+  const out = [];
+  for (const g of groups.slice(0, 2)) {
+    if (!g || typeof g !== 'object') continue;
+    const ms = (g.messages || []).map(x => String(x).trim()).filter(Boolean).slice(0, 3);
+    if (!ms.length) continue;
+    let ago = Math.round(Number(g.ago) || 0);
+    if (!isFinite(ago)) ago = 0;
+    ago = Math.max(1, Math.min(span - 1, ago));
+    const base = Math.max(last + 30000, now - ago * 60000);
+    ms.forEach((t, i) => {
+      const ts = Math.min(now - 5000, base + i * 60000 + Math.floor(Math.random() * 20000));
+      out.push({ r: 'b', t, ts, k: 'pro' });
+    });
+  }
+  if (!out.length) return 0;
+  out.sort((a, b) => a.ts - b.ts);
+  for (const m of out) S.msgs.push(m);
+  S.st.lastBot = out[out.length - 1].ts;
+  S.st.count = (S.st.count || 0) + 1;
+  trimHistory();
+  save();
+  return out.length;
+}
+
+async function catchUp(force) {
+  if (busy) return;
+  if (!hasKey()) return;
+  const now = Date.now();
+  if (!force && isQuiet(now)) return;
+
+  bumpDay();
+  if (!force && (S.st.count || 0) >= (+S.cfg.dailyCap)) return;
+  if (!force && now < (S.st.nextProbe || 0)) return;
+
+  let last = Math.max(S.st.lastUser || 0, S.st.lastBot || 0, S.st.created || 0);
+  // 好几天没开的话，只回溯最近一天（她不会一次性补一礼拜的消息）
+  if (now - last > 36 * 3600 * 1000) last = now - 24 * 3600 * 1000;
+  const gap = now - last;
+  if (!force && gap < (+S.cfg.idleMin) * 60000) return;
+
+  busy = true;
+  try {
+    const raw = await llm([
+      { role: 'system', content: sysPrompt() },
+      ...histForModel(24),
+      { role: 'user', content: buildAsk(now, last, gap) }
+    ]);
+    const groups = parseGroups(raw);
+    const added = applyGroups(groups, now, last);
+    if (added) render();
+  } catch (e) {
+    if (String(e.message) !== 'NO_KEY') console.warn(e);
+  }
+  busy = false;
+  S.st.nextProbe = Date.now() + 15 * 60000;
+  save();
+}
+
+/* 第一次打开，她先说一句 */
+async function greet() {
+  if (S.msgs.length || !hasKey()) return;
+  try {
+    const out = await llm([
+      { role: 'system', content: sysPrompt('这是你们第一次说话。你先开口，随便打个招呼，别太热情。') },
+      { role: 'user', content: '（你主动开了口）' }
+    ]);
+    const lines = splitLines(out);
+    if (lines.length) { await speak(lines); render(); }
+  } catch (e) {}
+}
+
+/* 手动触发一次 */
+async function probe() {
+  if (!hasKey()) { toast('先去设置里填 API Key'); return; }
+  const now = Date.now();
+  const last = Math.max(S.st.lastBot || 0, S.st.lastUser || 0);
+  if (now - last < (+S.cfg.idleMin) * 60000) S.st.lastBot = now - (+S.cfg.idleMin + 30) * 60000;
+  S.st.nextProbe = 0;
+  await catchUp(true);
+}
+
+/* ---------------- 设置面板 ---------------- */
+function openSettings() {
+  const s = S.cfg;
+  $('#f_name').value = S.cfg.name;
+  $('#f_persona').value = s.persona || '';
+  $('#f_base').value = s.baseUrl || '';
+  $('#f_model').value = s.model || '';
+  $('#f_key').value = '';
+  $('#f_qs').value = s.quietStart;
+  $('#f_qe').value = s.quietEnd;
+  $('#f_cap').value = s.dailyCap;
+  $('#f_idmin').value = s.idleMin;
+  $('#f_idmax').value = s.idleMax;
+  $('#sheet').classList.add('show');
+}
+function closeSettings() { $('#sheet').classList.remove('show'); }
+
+function saveSettings() {
+  const c = S.cfg;
+  c.name = ($('#f_name').value.trim() || c.name).slice(0, 16);
+  c.persona = $('#f_persona').value;
+  if ($('#f_base').value.trim()) c.baseUrl = $('#f_base').value.trim();
+  if ($('#f_model').value.trim()) c.model = $('#f_model').value.trim();
+  if ($('#f_key').value.trim()) c.apiKey = $('#f_key').value.trim();
+  c.quietStart = +$('#f_qs').value || 0;
+  c.quietEnd = +$('#f_qe').value || 0;
+  c.dailyCap = +$('#f_cap').value || 0;
+  c.idleMin = Math.max(1, +$('#f_idmin').value || 25);
+  c.idleMax = Math.max(2, +$('#f_idmax').value || 110);
+  save();
+  refreshHeader();
+  closeSettings();
+  toast('已保存');
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'onlyus-' + todayKey() + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+
+function importData(file) {
+  const fr = new FileReader();
+  fr.onload = () => {
+    try {
+      const d = JSON.parse(fr.result);
+      if (!d || !d.cfg) throw new Error('格式不对');
+      if (!confirm('导入会覆盖现在的全部聊天记录，确定？')) return;
+      S = Object.assign(JSON.parse(JSON.stringify(DEF)), d);
+      S.cfg = Object.assign({}, DEF.cfg, d.cfg || {});
+      S.st = Object.assign({}, DEF.st, d.st || {});
+      save();
+      location.reload();
+    } catch (e) { toast('导入失败：' + e.message); }
+  };
+  fr.readAsText(file);
+}
+
+/* ---------------- 事件 ---------------- */
+$('#gear').onclick = openSettings;
+$('#openSettings').onclick = (e) => { e.preventDefault(); openSettings(); };
+$('#btnClose').onclick = closeSettings;
+$('#btnSave').onclick = saveSettings;
+$('#sheet').onclick = (e) => { if (e.target.id === 'sheet') closeSettings(); };
+$('#btnProbe').onclick = async () => { closeSettings(); await probe(); };
+$('#btnExport').onclick = exportData;
+$('#btnImport').onclick = () => $('#fileImport').click();
+$('#fileImport').onchange = (e) => { if (e.target.files[0]) importData(e.target.files[0]); e.target.value = ''; };
+$('#btnReset').onclick = () => {
+  if (!confirm('清空全部聊天记录？')) return;
+  S.msgs = [];
+  S.st.lastUser = S.st.lastBot = 0;
+  S.st.count = 0;
+  S.st.nextProbe = 0;
+  S.st.created = Date.now();
+  save();
+  render();
+  closeSettings();
+};
+
+$('#send').onclick = send;
+$('#text').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+});
+function autosize() {
+  const el = $('#text');
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+$('#text').addEventListener('input', autosize);
+
+/* 回到前台 / 重新打开：补上她在这段时间里“发过”的消息 */
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') catchUp();
+});
+window.addEventListener('focus', () => catchUp());
+
+/* 页面开着的时候也隔一会儿看一眼 */
+setInterval(() => {
+  if (document.visibilityState === 'visible') catchUp();
+}, 45000);
+
+/* ---------------- 启动 ---------------- */
+(function boot() {
+  refreshHeader();
+  render();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  setTimeout(async () => {
+    await greet();
+    await catchUp();
+  }, 600);
+})();
+</script>
+</body>
+</html>
